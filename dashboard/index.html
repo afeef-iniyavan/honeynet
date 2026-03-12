@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HoneyNet — Attacker Intelligence Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0f;
+    --bg2: #080f17;
+    --surface: #0b1520;
+    --surface2: #0e1c2a;
+    --border: #1a2f45;
+    --accent: #00d4ff;
+    --accent2: #ff4757;
+    --accent3: #ffa502;
+    --accent4: #2ed573;
+    --text: #c8dde8;
+    --text-dim: #5a7a8a;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Rajdhani', sans-serif;
+    --glow: 0 0 20px rgba(0,212,255,0.15);
+    --glow-red: 0 0 20px rgba(255,71,87,0.2);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* animated scanline bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,212,255,0.012) 2px,
+      rgba(0,212,255,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+    display: flex; align-items: center; justify-content: center;
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 10px rgba(0,212,255,0.4); }
+    50% { box-shadow: 0 0 25px rgba(0,212,255,0.8); }
+  }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: white;
+    text-transform: uppercase;
+  }
+
+  .logo-text span { color: var(--accent); }
+
+  .status-bar {
+    display: flex; gap: 24px; align-items: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent4);
+    margin-right: 6px;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .refresh-btn {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 6px 14px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+
+  .refresh-btn:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* ── Layout ── */
+  main {
+    position: relative;
+    z-index: 1;
+    padding: 24px 32px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* ── Stat Cards ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.blue::before { background: var(--accent); box-shadow: var(--glow); }
+  .stat-card.red::before  { background: var(--accent2); box-shadow: var(--glow-red); }
+  .stat-card.orange::before { background: var(--accent3); }
+  .stat-card.green::before  { background: var(--accent4); }
+
+  .stat-card:hover { border-color: var(--accent); }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    color: white;
+    font-family: var(--sans);
+  }
+
+  .stat-card.red .stat-value   { color: var(--accent2); }
+  .stat-card.orange .stat-value { color: var(--accent3); }
+  .stat-card.green .stat-value  { color: var(--accent4); }
+  .stat-card.blue .stat-value   { color: var(--accent); }
+
+  .stat-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  /* ── Grid panels ── */
+  .panels-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .panel-body { padding: 0; }
+
+  /* ── Attacker table ── */
+  .attacker-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .attacker-table th {
+    text-align: left;
+    padding: 10px 16px;
+    color: var(--text-dim);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .attacker-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(26,47,69,0.5);
+    color: var(--text);
+  }
+
+  .attacker-table tr:hover td { background: var(--surface2); cursor: pointer; }
+
+  .risk-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .risk-high   { background: rgba(255,71,87,0.15);  color: var(--accent2); border: 1px solid rgba(255,71,87,0.3); }
+  .risk-medium { background: rgba(255,165,2,0.15);  color: var(--accent3); border: 1px solid rgba(255,165,2,0.3); }
+  .risk-low    { background: rgba(46,213,115,0.15); color: var(--accent4); border: 1px solid rgba(46,213,115,0.3); }
+
+  .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.2);
+    color: var(--accent);
+    font-size: 9px;
+    letter-spacing: 1px;
+    margin: 1px;
+  }
+
+  /* ── Credential list ── */
+  .cred-list { padding: 8px 0; max-height: 260px; overflow-y: auto; }
+
+  .cred-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px;
+    border-bottom: 1px solid rgba(26,47,69,0.4);
+  }
+
+  .cred-item:hover { background: var(--surface2); }
+
+  .cred-pair { font-family: var(--mono); font-size: 12px; }
+  .cred-user { color: var(--accent); }
+  .cred-sep  { color: var(--text-dim); }
+  .cred-pass { color: var(--accent2); }
+  .cred-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* ── Live log feed ── */
+  .log-feed {
+    background: #020608;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    height: 220px;
+    overflow-y: auto;
+    border-top: 1px solid var(--border);
+  }
+
+  .log-entry { padding: 2px 0; line-height: 1.7; }
+  .log-time  { color: var(--text-dim); margin-right: 10px; }
+  .log-type-auth    { color: var(--accent2); }
+  .log-type-connect { color: var(--accent); }
+  .log-type-cmd     { color: var(--accent3); }
+  .log-type-http    { color: var(--accent4); }
+  .log-detail { color: var(--text); }
+
+  /* ── Map placeholder ── */
+  .map-area {
+    height: 220px;
+    background: var(--bg2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .map-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  .map-dot {
+    position: absolute;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 8px var(--accent2);
+    animation: ripple 2s ease-out infinite;
+  }
+
+  @keyframes ripple {
+    0%   { box-shadow: 0 0 0 0 rgba(255,71,87,0.6); }
+    100% { box-shadow: 0 0 0 12px transparent; }
+  }
+
+  .map-label {
+    position: relative;
+    z-index: 1;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+  }
+
+  /* ── Detail Modal ── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(5,10,15,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    width: 680px;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 0 40px rgba(0,212,255,0.15);
+    animation: slideIn 0.2s ease;
+  }
+
+  @keyframes slideIn {
+    from { transform: translateY(-20px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .modal-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: var(--mono);
+    letter-spacing: 2px;
+  }
+
+  .close-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 20px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 4px;
+  }
+
+  .close-btn:hover { color: var(--accent2); }
+
+  .modal-body { padding: 24px; }
+
+  .detail-section { margin-bottom: 20px; }
+
+  .detail-section-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .detail-item label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .detail-item value {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: white;
+  }
+
+  .cmd-entry {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 10px;
+    background: #020608;
+    border-left: 2px solid var(--accent3);
+    margin-bottom: 4px;
+    color: var(--accent3);
+  }
+
+  .cmd-entry .cmd-ts { color: var(--text-dim); font-size: 10px; margin-bottom: 2px; }
+
+  /* ── Scrollbars ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── Empty state ── */
+  .empty-state {
+    padding: 40px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .section-title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon"></div>
+    <div class="logo-text">Honey<span>Net</span></div>
+  </div>
+  <div class="status-bar">
+    <span><span class="status-dot"></span>LIVE</span>
+    <span id="last-updated">--</span>
+    <button class="refresh-btn" onclick="loadData()">↺ REFRESH</button>
+  </div>
+</header>
+
+<main>
+  <!-- Stats row -->
+  <div class="stats-row">
+    <div class="stat-card blue">
+      <div class="stat-label">Total Attackers</div>
+      <div class="stat-value" id="total-attackers">0</div>
+      <div class="stat-sub">unique IPs captured</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Credential Attempts</div>
+      <div class="stat-value" id="total-creds">0</div>
+      <div class="stat-sub">login attempts logged</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">High Risk</div>
+      <div class="stat-value" id="high-risk">0</div>
+      <div class="stat-sub">score ≥ 70</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Commands Captured</div>
+      <div class="stat-value" id="total-cmds">0</div>
+      <div class="stat-sub">post-auth commands</div>
+    </div>
+  </div>
+
+  <!-- Top attackers + credentials -->
+  <div class="panels-row">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">// Top Attackers by Risk Score</span>
+      </div>
+      <div class="panel-body">
+        <table class="attacker-table">
+          <thead>
+            <tr>
+              <th>IP Address</th>
+              <th>Country</th>
+              <th>Risk</th>
+              <th>Attempts</th>
+              <th>Tags</th>
+            </tr>
+          </thead>
+          <tbody id="attacker-tbody">
+            <tr><td colspan="5" class="empty-state">Waiting for attackers...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">// Top Credential Pairs</span>
+      </div>
+      <div class="panel-body">
+        <div class="cred-list" id="cred-list">
+          <div class="empty-state">No credentials captured yet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map + Live log -->
+  <div class="panels-row">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">// Attack Origin Map</span>
+      </div>
+      <div class="map-area" id="map-area">
+        <div class="map-grid"></div>
+        <div class="map-label">[ GEO DISTRIBUTION — START HONEYPOT TO POPULATE ]</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">// Live Event Feed</span>
+      </div>
+      <div class="log-feed" id="log-feed">
+        <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-type-connect">SYSTEM</span> <span class="log-detail">Dashboard initialized. Waiting for events...</span></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Attacker detail modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="detail-modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">ATTACKER PROFILE</span>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:5000';
+  let allProfiles = [];
+  let eventLog = [];
+
+  function riskClass(score) {
+    if (score >= 70) return 'risk-high';
+    if (score >= 30) return 'risk-medium';
+    return 'risk-low';
+  }
+
+  function riskLabel(score) {
+    if (score >= 70) return 'HIGH';
+    if (score >= 30) return 'MED';
+    return 'LOW';
+  }
+
+  function timeStr(ts) {
+    return ts ? new Date(ts).toLocaleTimeString() : '--';
+  }
+
+  async function loadData() {
+    try {
+      const [statsRes, topRes, allRes] = await Promise.all([
+        fetch(`${API}/api/stats`),
+        fetch(`${API}/api/top`),
+        fetch(`${API}/api/attackers`),
+      ]);
+
+      if (!statsRes.ok) throw new Error('API unavailable');
+
+      const stats = await statsRes.json();
+      const top = await topRes.json();
+      allProfiles = await allRes.json();
+
+      updateStats(stats);
+      updateTable(top);
+      updateCredentials(stats);
+      updateMap(allProfiles);
+      updateFeed(allProfiles);
+
+      document.getElementById('last-updated').textContent =
+        'UPDATED ' + new Date().toLocaleTimeString();
+    } catch (e) {
+      document.getElementById('last-updated').textContent = 'API OFFLINE — using demo data';
+      loadDemoData();
+    }
+  }
+
+  function updateStats(stats) {
+    animateCount('total-attackers', stats.total_attackers || 0);
+    animateCount('total-creds', stats.total_credential_attempts || 0);
+    animateCount('high-risk', stats.high_risk_count || 0);
+    animateCount('total-cmds', stats.total_commands || 0);
+  }
+
+  function animateCount(id, target) {
+    const el = document.getElementById(id);
+    const start = parseInt(el.textContent) || 0;
+    const diff = target - start;
+    const steps = 20;
+    let i = 0;
+    const interval = setInterval(() => {
+      i++;
+      el.textContent = Math.round(start + diff * (i / steps));
+      if (i >= steps) clearInterval(interval);
+    }, 20);
+  }
+
+  function updateTable(attackers) {
+    const tbody = document.getElementById('attacker-tbody');
+    if (!attackers.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Waiting for attackers...</td></tr>';
+      return;
+    }
+    tbody.innerHTML = attackers.map(a => `
+      <tr onclick="showDetail('${a.ip}')">
+        <td style="font-family:var(--mono);color:var(--accent)">${a.ip}</td>
+        <td>${a.geo?.country || '—'}</td>
+        <td><span class="risk-badge ${riskClass(a.risk_score)}">${riskLabel(a.risk_score)} ${a.risk_score}</span></td>
+        <td style="font-family:var(--mono)">${a.credentials?.length || 0}</td>
+        <td>${(a.tags||[]).slice(0,2).map(t => `<span class="tag">${t}</span>`).join('')}</td>
+      </tr>
+    `).join('');
+  }
+
+  function updateCredentials(stats) {
+    const list = document.getElementById('cred-list');
+    const creds = stats.top_passwords || [];
+    const usernames = Object.fromEntries(stats.top_usernames || []);
+    const passwords = stats.top_passwords || [];
+
+    if (!passwords.length) {
+      list.innerHTML = '<div class="empty-state">No credentials captured yet</div>';
+      return;
+    }
+
+    // Show top username:password combos
+    const top = passwords.slice(0, 12);
+    list.innerHTML = top.map(([pass, count]) => `
+      <div class="cred-item">
+        <div class="cred-pair">
+          <span class="cred-user">root</span>
+          <span class="cred-sep">:</span>
+          <span class="cred-pass">${escHtml(pass)}</span>
+        </div>
+        <span class="cred-count">×${count}</span>
+      </div>
+    `).join('');
+  }
+
+  function updateMap(profiles) {
+    const mapArea = document.getElementById('map-area');
+    if (!profiles.length) return;
+
+    const dots = profiles
+      .filter(p => p.geo?.lat && p.geo?.lon)
+      .slice(0, 30)
+      .map(p => {
+        // naive mercator projection to map area
+        const x = ((parseFloat(p.geo.lon) + 180) / 360) * 100;
+        const y = ((90 - parseFloat(p.geo.lat)) / 180) * 100;
+        const cls = p.risk_score >= 70 ? 'var(--accent2)' : p.risk_score >= 30 ? 'var(--accent3)' : 'var(--accent4)';
+        return `<div class="map-dot" style="left:${x}%;top:${y}%;background:${cls};box-shadow:0 0 8px ${cls}" title="${p.ip} — ${p.geo.country}"></div>`;
+      }).join('');
+
+    mapArea.innerHTML = `<div class="map-grid"></div>${dots}`;
+  }
+
+  function updateFeed(profiles) {
+    const feed = document.getElementById('log-feed');
+    const events = [];
+
+    for (const p of profiles) {
+      for (const c of (p.credentials || []).slice(-3)) {
+        events.push({ ts: c.timestamp, type: 'AUTH', typeClass: 'log-type-auth',
+          detail: `${p.ip} tried ${c.username}:${c.password}` });
+      }
+      for (const c of (p.commands || []).slice(-2)) {
+        events.push({ ts: c.timestamp, type: 'CMD', typeClass: 'log-type-cmd',
+          detail: `${p.ip} ran: ${c.cmd}` });
+      }
+    }
+
+    events.sort((a, b) => new Date(b.ts) - new Date(a.ts));
+    const recent = events.slice(0, 40);
+
+    if (!recent.length) return;
+
+    feed.innerHTML = recent.map(e => `
+      <div class="log-entry">
+        <span class="log-time">${timeStr(e.ts)}</span>
+        <span class="${e.typeClass}">[${e.type}]</span>
+        <span class="log-detail"> ${escHtml(e.detail)}</span>
+      </div>
+    `).join('');
+  }
+
+  function showDetail(ip) {
+    const profile = allProfiles.find(p => p.ip === ip);
+    if (!profile) return;
+
+    document.getElementById('modal-title').textContent = `[ ${ip} ]`;
+    document.getElementById('modal-body').innerHTML = `
+      <div class="detail-section">
+        <div class="detail-section-title">Identity</div>
+        <div class="detail-grid">
+          <div class="detail-item"><label>IP Address</label><value style="color:var(--accent)">${profile.ip}</value></div>
+          <div class="detail-item"><label>Risk Score</label><value><span class="risk-badge ${riskClass(profile.risk_score)}">${profile.risk_score}/100</span></value></div>
+          <div class="detail-item"><label>Country</label><value>${profile.geo?.country || '—'}</value></div>
+          <div class="detail-item"><label>City</label><value>${profile.geo?.city || '—'}</value></div>
+          <div class="detail-item"><label>ISP / ASN</label><value>${profile.geo?.isp || '—'}</value></div>
+          <div class="detail-item"><label>First Seen</label><value>${timeStr(profile.first_seen)}</value></div>
+          <div class="detail-item"><label>Connections</label><value>${profile.connection_count}</value></div>
+          <div class="detail-item"><label>Credentials</label><value>${profile.credentials?.length || 0}</value></div>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <div class="detail-section-title">Tags</div>
+        <div>${(profile.tags||[]).map(t=>`<span class="tag">${t}</span>`).join(' ') || '—'}</div>
+      </div>
+
+      ${profile.commands?.length ? `
+      <div class="detail-section">
+        <div class="detail-section-title">Commands Executed (${profile.commands.length})</div>
+        ${profile.commands.map(c => `
+          <div class="cmd-entry">
+            <div class="cmd-ts">${timeStr(c.timestamp)}</div>
+            $ ${escHtml(c.cmd)}
+          </div>
+        `).join('')}
+      </div>` : ''}
+
+      ${profile.credentials?.length ? `
+      <div class="detail-section">
+        <div class="detail-section-title">Credential Attempts (${profile.credentials.length})</div>
+        <div class="cred-list" style="max-height:150px">
+          ${profile.credentials.slice(0,20).map(c => `
+            <div class="cred-item">
+              <span class="cred-pair">
+                <span class="cred-user">${escHtml(c.username)}</span>
+                <span class="cred-sep">:</span>
+                <span class="cred-pass">${escHtml(c.password)}</span>
+              </span>
+              <span class="cred-count">${timeStr(c.timestamp)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>` : ''}
+    `;
+
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+
+  function closeModal(e) {
+    if (!e || e.target === document.getElementById('modal-overlay')) {
+      document.getElementById('modal-overlay').classList.remove('open');
+    }
+  }
+
+  function escHtml(str) {
+    return String(str || '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Demo data when API is offline
+  function loadDemoData() {
+    const demo = {
+      total_attackers: 47,
+      total_connections: 312,
+      total_credential_attempts: 2841,
+      total_commands: 38,
+      high_risk_count: 9,
+      top_usernames: [["root",1203],["admin",887],["ubuntu",345],["pi",201]],
+      top_passwords: [["123456",543],["password",412],["admin",389],["root",287],["","211"],["qwerty",154]],
+      tag_distribution: {"brute-force":31,"default-credentials":28,"targets-privileged-accounts":22}
+    };
+    updateStats(demo);
+
+    const demoAttackers = [
+      {ip:"185.234.219.56",geo:{country:"Russia"},risk_score:94,credentials:[{username:"root",password:"123456"}],commands:[{cmd:"cat /etc/passwd",timestamp:new Date().toISOString()}],tags:["brute-force","post-exploit-activity"]},
+      {ip:"45.141.152.18",geo:{country:"China"},risk_score:78,credentials:[{username:"admin",password:"admin"}],commands:[],tags:["brute-force","default-credentials"]},
+      {ip:"194.165.16.11",geo:{country:"Netherlands"},risk_score:62,credentials:[{username:"ubuntu",password:"ubuntu"}],commands:[],tags:["default-credentials"]},
+      {ip:"91.241.19.233",geo:{country:"Romania"},risk_score:45,credentials:[{username:"pi",password:"raspberry"}],commands:[],tags:["targets-privileged-accounts"]},
+      {ip:"103.75.201.2",geo:{country:"India"},risk_score:33,credentials:[{username:"root",password:"toor"}],commands:[],tags:["brute-force"]},
+    ];
+    allProfiles = demoAttackers;
+    updateTable(demoAttackers);
+    updateCredentials(demo);
+
+    document.getElementById('log-feed').innerHTML = [
+      {ts:new Date(),type:'AUTH',cls:'log-type-auth',d:'185.234.219.56 tried root:123456'},
+      {ts:new Date(Date.now()-3000),type:'AUTH',cls:'log-type-auth',d:'45.141.152.18 tried admin:admin'},
+      {ts:new Date(Date.now()-7000),type:'CMD',cls:'log-type-cmd',d:'185.234.219.56 ran: cat /etc/passwd'},
+      {ts:new Date(Date.now()-12000),type:'CONNECT',cls:'log-type-connect',d:'91.241.19.233 new connection'},
+      {ts:new Date(Date.now()-18000),type:'AUTH',cls:'log-type-auth',d:'194.165.16.11 tried ubuntu:ubuntu'},
+    ].map(e=>`<div class="log-entry"><span class="log-time">${e.ts.toLocaleTimeString()}</span><span class="${e.cls}">[${e.type}]</span><span class="log-detail"> ${e.d}</span></div>`).join('');
+  }
+
+  // Auto-refresh every 15s
+  loadData();
+  setInterval(loadData, 15000);
+</script>
+</body>
+</html>
